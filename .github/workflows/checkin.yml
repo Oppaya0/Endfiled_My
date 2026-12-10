@@ -2,8 +2,9 @@ name: Endfield Auto Check-in
 
 on:
   schedule:
-    - cron: '0 16 * * *'
-  workflow_dispatch: 
+    - cron: '17 16 * * *'
+  workflow_dispatch:
+
 jobs:
   checkin:
     runs-on: ubuntu-latest
@@ -20,4 +21,9 @@ jobs:
         run: bun run src/index.ts
         env:
           SKPORT_TOKENS: ${{ secrets.SKPORT_TOKENS }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Fetch promo codes
+        run: python3 fetch_codes.py
+        env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
