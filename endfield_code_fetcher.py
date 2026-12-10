@@ -22,18 +22,16 @@ def is_valid_code(code: str) -> bool:
 def parse_endfield_gg(content: str) -> list[dict[str, str]]:
     codes = []
     soup = BeautifulSoup(content, "lxml")
-    table = soup.find("table", class_="has-fixed-layout")
-    if not table or not table.tbody:
-        return []
-    for tr in table.tbody.find_all("tr"):
-        tds = tr.find_all("td")
-        if len(tds) >= 2:
-            code_tag = tds[0].find("strong")
-            raw_code = code_tag.get_text(strip=True) if code_tag else tds[0].get_text(strip=True)
-            code = sanitize_code(raw_code)
-            rewards = tds[1].get_text(separator=" ", strip=True).replace("•", "").strip()
-            if is_valid_code(code) and rewards:
-                codes.append({"code": code, "rewards": rewards, "source": "endfield.gg"})
+    for table in soup.find_all("table"):
+        for tr in table.find_all("tr"):
+            tds = tr.find_all("td")
+            if len(tds) >= 2:
+                code_tag = tds[0].find("strong")
+                raw_code = code_tag.get_text(strip=True) if code_tag else tds[0].get_text(strip=True)
+                code = sanitize_code(raw_code)
+                rewards = tds[1].get_text(separator=" ", strip=True).replace("•", "").strip()
+                if is_valid_code(code) and rewards:
+                    codes.append({"code": code, "rewards": rewards, "source": "endfield.gg"})
     return codes
 
 def parse_gamesradar(content: str) -> list[dict[str, str]]:
@@ -53,28 +51,11 @@ def parse_gamesradar(content: str) -> list[dict[str, str]]:
             codes.append({"code": code, "rewards": rewards, "source": "gamesradar.com"})
     return codes
 
-def parse_ldshop(content: str) -> list[dict[str, str]]:
-    codes = []
-    soup = BeautifulSoup(content, "lxml")
-    for li in soup.find_all("li"):
-        span_tag = li.find("span")
-        if not span_tag:
-            continue
-        raw_code = span_tag.get_text(strip=True)
-        code = sanitize_code(raw_code)
-        if not is_valid_code(code):
-            continue
-        reward_text = li.get_text(strip=True).replace(raw_code, "", 1)
-        rewards = re.sub(r"^[\s:–-]*", "", reward_text).strip()
-        if rewards:
-            codes.append({"code": code, "rewards": rewards, "source": "ldshop.gg"})
-    return codes
-
-def parse_kaption(content: str) -> list[dict[str, str]]:
+def parse_list_site(content: str, source_name: str) -> list[dict[str, str]]:
     codes = list()
     soup = BeautifulSoup(content, "lxml")
-    for el in soup.find_all(("li", "tr", "div")):
-        code_tag = el.find(("code", "strong", "b"))
+    for el in soup.find_all(("li", "tr")):
+        code_tag = el.find(("strong", "b", "code"))
         if not code_tag:
             continue
         raw_code = code_tag.get_text(strip=True)
@@ -87,27 +68,7 @@ def parse_kaption(content: str) -> list[dict[str, str]]:
         rewards = full_text.replace(raw_code, "", 1)
         rewards = re.sub(r"^[\s:–—-]*", "", rewards).strip()
         if rewards and len(rewards) < 150:
-            codes.append({"code": code, "rewards": rewards, "source": "kaption.one"})
-    return codes
-def parse_game8(content: str) -> list[dict[str, str]]:
-    codes = []
-    soup = BeautifulSoup(content, "lxml")
-    for table in soup.find_all("table"):
-        for tr in table.find_all("tr"):
-            tds = tr.find_all("td")
-            if len(tds) >= 2:
-                input_tag = tds[0].find("input")
-                if input_tag and input_tag.get("value"):
-                    raw_code = input_tag["value"]
-                else:
-                    b_tag = tds[0].find(["b", "strong"])
-                    raw_code = b_tag.get_text(strip=True) if b_tag else tds[0].get_text(strip=True)
-                code = sanitize_code(raw_code)
-                if not is_valid_code(code):
-                    continue
-                rewards = tds[1].get_text(separator=", ", strip=True)
-                if rewards and "expired" not in rewards.lower():
-                    codes.append({"code": code, "rewards": rewards, "source": "game8.co"})
+            codes.append({"code": code, "rewards": rewards, "source": source_name})
     return codes
 
 def parse_prydwen(content: str) -> list[dict[str, str]]:
@@ -121,7 +82,7 @@ def parse_prydwen(content: str) -> list[dict[str, str]]:
         parent = code_tag.find_parent(("li", "p", "div", "tr"))
         if parent:
             full_text = parent.get_text(separator=" ", strip=True)
-            if "active" not in full_text.lower() or "expired" in full_text.lower():
+            if "expired" in full_text.lower():
                 continue
             rewards = full_text.replace(raw_code, "", 1)
             rewards = re.sub(r"\b(Active)\b", "", rewards, flags=re.IGNORECASE).strip()
@@ -135,10 +96,9 @@ async def test_fetch():
     sources = {
         "endfield_gg": ("https://endfield.gg/arknights-endfield-codes/", parse_endfield_gg),
         "gamesradar": ("https://www.gamesradar.com/games/rpg/arknights-endfield-codes/", parse_gamesradar),
-        "ldshop": ("https://www.ldshop.gg/blog/arknights-endfield-gp/arknights-endfield-codes.html", parse_ldshop),
-        "game8": ("https://game8.co/games/Arknights-Endfield/archives/571509", parse_game8),
         "prydwen": ("https://www.prydwen.gg/arknights-endfield/codes", parse_prydwen),
-        "kaption": ("https://kaption.one/codes/arknights-endfield/", parse_kaption),
+        "pcgamesn": ("https://www.pcgamesn.com/arknights-endfield/codes", lambda c: parse_list_site(c, "pcgamesn.com")),
+        "destructoid": ("https://www.destructoid.com/arknights-endfield-codes/", lambda c: parse_list_site(c, "destructoid.com")),
     }
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
