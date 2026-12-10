@@ -26,10 +26,13 @@ jobs:
           SKPORT_TOKENS: ${{ secrets.SKPORT_TOKENS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
-      - name: Fetch promo codes
-        run: python3 fetch_codes.py
+      - name: Install Python packages
+        run: pip install requests aiohttp beautifulsoup4 lxml
+
+      - name: Fetch and send new codes
+        run: python3 endfield_code_fetcher.py
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          CODES_WEBHOOK_URL: ${{ secrets.CODES_WEBHOOK_URL }}
 
       - name: Commit and push seen_codes.txt
         if: success()

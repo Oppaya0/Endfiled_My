@@ -2,6 +2,8 @@ import asyncio
 import aiohttp
 import re
 from bs4 import BeautifulSoup
+import os
+import requests
 
 # =========================================================
 # HELPER FUNCTIONS
@@ -181,6 +183,67 @@ async def test_fetch():
         print(f"   Rewards: {data['rewards']}")
         print(f"   Source: {data['source']}")
         print()
+    
+    return all_results
+
+def send_to_discord(new_codes, webhook_url):
+    """
+    Sends newly found codes to Discord webhook.
+    new_codes: list of tuples (code, rewards, source)
+    webhook_url: Discord webhook URL
+    """
+    if not new_codes:
+        return
+    embeds = []
+    for code, rewards, source in new_codes:
+        embeds.append({
+            "title": "🎁 New Endfield Code Found!",
+            "description": f"**Code:** `{code}`\n**Rewards:** {rewards}\n**Source:** {source}",
+            "color": 3066993,
+            "footer": {"text": "Arknights Endfield Auto Check-in"}
+        })
+    payload = {"embeds": embeds}
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Content-Type": "application/json"
+    }
+    try:
+        requests.post(webhook_url, json=payload, headers=headers, timeout=10)
+    except Exception as e:
+        print(f"Failed to send Discord webhook: {e}")
+
+def main():
+    all_results = asyncio.run(test_fetch())
+    
+    # Read seen codes from root directory
+    seen_codes_path = "seen_codes.txt"
+    seen_codes = set()
+    if os.path.exists(seen_codes_path):
+        with open(seen_codes_path, "r") as f:
+            for line in f:
+                code = line.strip()
+                if code:
+                    seen_codes.add(code)
+    
+    # Find newly found codes (not in seen_codes)
+    new_codes = []
+    for code, data in all_results.items():
+        if code not in seen_codes:
+            new_codes.append((code, data["rewards"], data["source"]))
+    
+    # Send new codes to Discord webhook
+    webhook_url = os.environ.get("CODES_WEBHOOK_URL")
+    if webhook_url:
+        send_to_discord(new_codes, webhook_url)
+    
+    # Save all seen codes to seen_codes.txt
+    all_seen = seen_codes | set(all_results.keys())
+    with open(seen_codes_path, "w") as f:
+        for code in sorted(all_seen):
+            f.write(code + "\n")
+    
+    print(f"Saved {len(all_seen)} seen codes to {seen_codes_path}")
+    print(f"Sent {len(new_codes)} new codes to Discord.")
 
 if __name__ == "__main__":
-    asyncio.run(test_fetch())
+    main()
