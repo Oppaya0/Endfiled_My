@@ -70,22 +70,24 @@ def parse_ldshop(content: str) -> list[dict[str, str]]:
             codes.append({"code": code, "rewards": rewards, "source": "ldshop.gg"})
     return codes
 
-def parse_pockettactics(content: str) -> list[dict[str, str]]:
-    codes = []
+def parse_kaption(content: str) -> list[dict[str, str]]:
+    codes = list()
     soup = BeautifulSoup(content, "lxml")
-    article = soup.find("div", class_="entry-content") or soup
-    for li in article.find_all("li"):
-        strong_tag = li.find("strong")
-        if not strong_tag:
+    for el in soup.find_all(("li", "tr", "div")):
+        code_tag = el.find(("code", "strong", "b"))
+        if not code_tag:
             continue
-        raw_code = strong_tag.get_text(strip=True)
+        raw_code = code_tag.get_text(strip=True)
         code = sanitize_code(raw_code)
         if not is_valid_code(code):
             continue
-        reward_text = li.get_text(strip=True).replace(raw_code, "", 1)
-        rewards = re.sub(r"^[\s:–—-]*", "", reward_text).strip()
-        if rewards and "expired" not in rewards.lower():
-            codes.append({"code": code, "rewards": rewards, "source": "pockettactics.com"})
+        full_text = el.get_text(separator=" ", strip=True)
+        if "expired" in full_text.lower():
+            continue
+        rewards = full_text.replace(raw_code, "", 1)
+        rewards = re.sub(r"^[\s:–—-]*", "", rewards).strip()
+        if rewards and len(rewards) < 150:
+            codes.append({"code": code, "rewards": rewards, "source": "kaption.one"})
     return codes
 def parse_game8(content: str) -> list[dict[str, str]]:
     codes = []
@@ -109,30 +111,34 @@ def parse_game8(content: str) -> list[dict[str, str]]:
     return codes
 
 def parse_prydwen(content: str) -> list[dict[str, str]]:
-    codes = []
+    codes = list()
     soup = BeautifulSoup(content, "lxml")
-    for code_tag in soup.find_all(["code", "strong"]):
+    for code_tag in soup.find_all(("code", "strong")):
         raw_code = code_tag.get_text(strip=True)
         code = sanitize_code(raw_code)
         if not is_valid_code(code):
             continue
-        parent = code_tag.find_parent(["li", "p", "div", "tr"])
+        parent = code_tag.find_parent(("li", "p", "div", "tr"))
         if parent:
             full_text = parent.get_text(separator=" ", strip=True)
+            if "active" not in full_text.lower() or "expired" in full_text.lower():
+                continue
             rewards = full_text.replace(raw_code, "", 1)
+            rewards = re.sub(r"\b(Active)\b", "", rewards, flags=re.IGNORECASE).strip()
+            rewards = re.sub(r"\b(Copy code)\b", "", rewards, flags=re.IGNORECASE).strip()
             rewards = re.sub(r"^[\s:–—-]*", "", rewards).strip()
-            if rewards and len(rewards) < 150 and "expired" not in rewards.lower():
+            if rewards and len(rewards) < 150:
                 codes.append({"code": code, "rewards": rewards, "source": "prydwen.gg"})
     return codes
 
 async def test_fetch():
     sources = {
-        "endfield_gg": ("https://endfield.gg", parse_endfield_gg),
-        "gamesradar": ("https://gamesradar.com", parse_gamesradar),
-        "ldshop": ("https://ldshop.gg", parse_ldshop),
-        "pockettactics": ("https://pockettactics.com", parse_pockettactics),
-        "game8": ("https://game8.co", parse_game8),
+        "endfield_gg": ("https://endfield.gg/arknights-endfield-codes/", parse_endfield_gg),
+        "gamesradar": ("https://www.gamesradar.com/games/rpg/arknights-endfield-codes/", parse_gamesradar),
+        "ldshop": ("https://www.ldshop.gg/blog/arknights-endfield-gp/arknights-endfield-codes.html", parse_ldshop),
+        "game8": ("https://game8.co/games/Arknights-Endfield/archives/571509", parse_game8),
         "prydwen": ("https://www.prydwen.gg/arknights-endfield/codes", parse_prydwen),
+        "kaption": ("https://kaption.one/codes/arknights-endfield/", parse_kaption),
     }
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
