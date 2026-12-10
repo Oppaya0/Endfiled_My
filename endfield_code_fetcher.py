@@ -131,6 +131,7 @@ def send_to_discord(new_codes, webhook_url):
     if not new_codes:
         return
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}
+    user_id = os.environ.get("DISCORD_USER_ID")
     for i in range(0, len(new_codes), 10):
         batch = new_codes[i:i+10]
         embeds = []
@@ -141,8 +142,11 @@ def send_to_discord(new_codes, webhook_url):
                 "color": 3066993,
                 "footer": {"text": "Arknights Endfield Auto Check-in"}
             })
+        payload = {"embeds": embeds}
+        if i == 0 and user_id:
+            payload["content"] = f"<@{user_id}>"
         try:
-            requests.post(webhook_url, json={"embeds": embeds}, headers=headers, timeout=10)
+            requests.post(webhook_url, json=payload, headers=headers, timeout=10)
         except Exception as e:
             print(f"Failed to send Discord webhook: {e}")
 

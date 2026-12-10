@@ -2,7 +2,6 @@ name: Endfield Promo Code Fetcher
 
 on:
   schedule:
-    # Каждые 3 часа (00:00, 03:00, 06:00... UTC = 02:00, 05:00, 08:00... по Киеву)
     - cron: '0 */3 * * *'
   workflow_dispatch:
 
@@ -28,6 +27,7 @@ jobs:
         run: python3 endfield_code_fetcher.py
         env:
           CODES_WEBHOOK_URL: ${{ secrets.CODES_WEBHOOK_URL }}
+          DISCORD_USER_ID: ${{ secrets.DISCORD_USER_ID }}
 
       - name: Commit and push seen_codes.txt
         if: success()
