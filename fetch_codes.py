@@ -30,16 +30,19 @@ def fetch_html():
             "https://www.prydwen.gg/arknights-endfield/codes",
             headers={"User-Agent": "Mozilla/5.0"}
         )
-        return urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="ignore")
+        return urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
     except Exception as e:
         print(f"Error fetching page: {e}", file=sys.stderr)
         return None
 
 def extract_codes(html):
-    # Ищем коды в верхнем регистре от 6 до 16 символов рядом с маркером Active
-    codes = set(re.findall(r'\b([A-Z0-9]{6,16})\b(?=[^<]{0,120}Active)', html))
-    ignore = {"ACTIVE", "EXPIRED", "REWARDS", "CREDITS", "ENDFIELD"}
-    return sorted(c for c in codes if c not in ignore)
+    active_part = html.split("Expired Endfield Codes")[0]
+    clean_text = re.sub(r"<[^>]+>", " ", active_part)
+    clean_text = re.sub(r"\s+", " ", clean_text)
+    
+    raw_codes = set(re.findall(r"\b([A-Z0-9]{6,16})\b(?=.{0,300}?\bActive\b)", clean_text))
+    ignore = {"ACTIVE", "EXPIRED", "REWARDS", "CREDITS", "ENDFIELD", "PRYDWEN", "ARKNIGHTS"}
+    return sorted(c for c in raw_codes if c not in ignore and any(ch.isalpha() for ch in c))
 
 def send_webhook(new_codes):
     if not new_codes:
@@ -67,6 +70,7 @@ def main():
     if html is None:
         return
     current_codes = extract_codes(html)
+    print(f"Found active codes: {current_codes}")
     new_codes = [c for c in current_codes if c not in seen]
     if new_codes:
         send_webhook(new_codes)
@@ -77,3 +81,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
