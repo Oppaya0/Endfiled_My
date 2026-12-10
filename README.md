@@ -1,10 +1,10 @@
 # AKEF-Checkin (Arknights Endfield Auto Check-in)
 
-Automated daily check-in script for Arknights Endfield (SKport). Built with TypeScript and Bun, runs via GitHub Actions automatically every day.
+Automated daily check-in script for Arknights Endfield (SKport). Built with TypeScript and Bun, runs via GitHub Actions automatically (daily check-in and periodic promo code fetcher).
 
 ## Features
 
-- **Serverless**: Runs automatically every day using GitHub Actions.
+- **Serverless**: Runs via two GitHub Actions workflows: daily check-in and periodic promo code fetcher.
 - **Self-refreshing Tokens**: Uses a single long-lived `ACCOUNT_TOKEN` to generate fresh credentials on every run. No more manual token updates.
 - **Multi-Account Support**: Supports checking in multiple accounts at once.
 - **Discord Notifications**: Sends a daily result summary to your Discord server via Webhook.
@@ -24,7 +24,7 @@ Automated daily check-in script for Arknights Endfield (SKport). Built with Type
 3. Reload the page (**F5**) to capture network requests.
 4. In the filter box at the top, type: `grant`
 5. Click on the request to `https://as.gryphline.com/user/oauth2/v2/grant`
-6. Click the **Payload** tab (not "Response" — Payload contains what was *sent* to the server).
+6. Click on the **Payload** tab (not "Response" — Payload contains what was *sent* to the server).
 7. You will see a JSON body like:
    ```json
    {
@@ -53,6 +53,7 @@ Automated daily check-in script for Arknights Endfield (SKport). Built with Type
    |---|---|
    | `SKPORT_TOKENS` | JSON array with your token (see format below) |
    | `DISCORD_WEBHOOK_URL` | *(Optional)* Your Discord webhook URL |
+   | `DISCORD_USER_ID` | *(Optional)* Discord user ID for mentions when new codes are found |
 
    Format for `SKPORT_TOKENS`:
    ```json
@@ -69,7 +70,7 @@ Automated daily check-in script for Arknights Endfield (SKport). Built with Type
 
 ### Step 4: Enable GitHub Actions
 
-Go to the **Actions** tab in your repository and enable workflows. The script will run automatically every day at **16:00 UTC (Midnight WIB)**. You can also trigger it manually via **Run workflow**.
+Go to the **Actions** tab in your repository and enable workflows. The daily check-in workflow (`.github/workflows/checkin.yml`) runs once a day at **09:15 UTC (11:15 Kyiv time)**. The promo code fetcher workflow (`.github/workflows/fetch_codes.yml`) runs every 3 hours without account login. You can also trigger them manually via **Run workflow**.
 
 ---
 
@@ -84,13 +85,13 @@ Go to the **Actions** tab in your repository and enable workflows. The script wi
 
 ---
 
-## How It Works
+## How It Works (Daily Check-in)
 
-On each run, the script performs a full OAuth flow to generate fresh session credentials. This means no stored tokens ever go stale.
+On each check-in run, the script performs a full OAuth flow to generate fresh session credentials. This means no stored tokens ever go stale.
 
 ```mermaid
 sequenceDiagram
-    participant Script
+    participant Script as Script
     participant Gryphline as as.gryphline.com
     participant SKport as zonai.skport.com
 
@@ -104,10 +105,34 @@ sequenceDiagram
     SKport-->>Script: signToken (signing key)
 
     Script->>SKport: GET /game/player/binding<br/>(cred + signed request)
-    SKport-->>Script: gameRole (UID + server)
-
     Script->>SKport: POST /game/endfield/attendance<br/>(cred + gameRole + signed request)
     SKport-->>Script: ✅ Check-in result
+```
+
+---
+
+## Promo Code Fetcher
+
+The promo code fetcher workflow (`.github/workflows/fetch_codes.yml`) runs every 3 hours without account login. Active sources:
+
+- `prydwen.gg`
+- `gamesradar.com`
+- `endfield.gg`
+- `pcgamesn.com`
+
+When new codes are found, it sends a user ping notification (using `DISCORD_USER_ID`).
+
+```mermaid
+sequenceDiagram
+    participant Scheduler as GitHub Actions Scheduler
+    participant Fetcher as fetch_codes.yml
+    participant Sources as Sources (prydwen.gg, gamesradar.com, endfield.gg, pcgamesn.com)
+    participant Discord as Discord Webhook
+
+    Scheduler->>Fetcher: Run every 3 hours
+    Fetcher->>Sources: Fetch promo codes
+    Sources-->>Fetcher: Code list
+    Fetcher->>Discord: Send user ping notification (if new codes)
 ```
 
 ---
