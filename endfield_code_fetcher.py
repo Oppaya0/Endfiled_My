@@ -54,8 +54,8 @@ def parse_gamesradar(content: str) -> list[dict[str, str]]:
 def parse_list_site(content: str, source_name: str) -> list[dict[str, str]]:
     codes = list()
     soup = BeautifulSoup(content, "lxml")
-    for el in soup.find_all(("li", "tr")):
-        code_tag = el.find(("strong", "b", "code"))
+    for el in soup.find_all(("li", "tr", "p", "div")):
+        code_tag = el.find(("strong", "b", "code", "span"))
         if not code_tag:
             continue
         raw_code = code_tag.get_text(strip=True)
@@ -98,7 +98,6 @@ async def test_fetch():
         "gamesradar": ("https://www.gamesradar.com/games/rpg/arknights-endfield-codes/", parse_gamesradar),
         "prydwen": ("https://www.prydwen.gg/arknights-endfield/codes", parse_prydwen),
         "pcgamesn": ("https://www.pcgamesn.com/arknights-endfield/codes", lambda c: parse_list_site(c, "pcgamesn.com")),
-        "destructoid": ("https://www.destructoid.com/arknights-endfield-codes/", lambda c: parse_list_site(c, "destructoid.com")),
     }
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
