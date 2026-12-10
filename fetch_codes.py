@@ -27,7 +27,7 @@ def write_seen_codes(codes):
 def fetch_html():
     try:
         req = urllib.request.Request(
-            "https://prydwen.gg",
+            "https://www.prydwen.gg/arknights-endfield/codes",
             headers={"User-Agent": "Mozilla/5.0"}
         )
         return urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="ignore")

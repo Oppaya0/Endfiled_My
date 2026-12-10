@@ -36,7 +36,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet seen_codes.txt; then
+          if [ -n "$(git status --porcelain seen_codes.txt)" ]; then
             git add seen_codes.txt
             git commit -m "Update seen_codes.txt [skip ci]"
             git push
@@ -57,7 +57,7 @@ if webhook:
             'color': 16711680
         }]
     }).encode('utf-8')
-    req = urllib.request.Request(webhook, data=payload, headers={'Content-Type': 'application/json'})
+    req = urllib.request.Request(webhook, data=payload, headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0'})
     urllib.request.urlopen(req)
 "
         env:
