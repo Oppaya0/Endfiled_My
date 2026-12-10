@@ -2,11 +2,9 @@ name: Endfield Auto Check-in
 
 on:
   schedule:
-    - cron: '17 16 * * *'
+    # 09:15 UTC = 11:15 по Киеву (зима, UTC+2) — после сброса Americas/Europe
+    - cron: '15 9 * * *'
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   checkin:
@@ -16,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v1
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
 
@@ -25,25 +23,6 @@ jobs:
         env:
           SKPORT_TOKENS: ${{ secrets.SKPORT_TOKENS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-
-      - name: Install Python packages
-        run: pip install requests aiohttp beautifulsoup4 lxml
-
-      - name: Fetch and send new codes
-        run: python3 endfield_code_fetcher.py
-        env:
-          CODES_WEBHOOK_URL: ${{ secrets.CODES_WEBHOOK_URL }}
-
-      - name: Commit and push seen_codes.txt
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain seen_codes.txt)" ]; then
-            git add seen_codes.txt
-            git commit -m "Update seen_codes.txt [skip ci]"
-            git push
-          fi
 
       - name: Send failure alert
         if: failure()
