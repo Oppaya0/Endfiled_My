@@ -44,21 +44,6 @@ jobs:
 
       - name: Send failure alert
         if: failure()
-        run: |
-          python3 -c "
-import os, json, urllib.request
-webhook = os.environ.get('DISCORD_WEBHOOK_URL')
-if webhook:
-    payload = json.dumps({
-        'content': '@everyone',
-        'embeds': [{
-            'title': '❌ Arknights Endfield Auto Check-in Failed',
-            'description': 'The scheduled check-in workflow has failed. Please check the logs.',
-            'color': 16711680
-        }]
-    }).encode('utf-8')
-    req = urllib.request.Request(webhook, data=payload, headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0'})
-    urllib.request.urlopen(req)
-"
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python3 -c "import os, json, urllib.request; w=os.environ.get('DISCORD_WEBHOOK_URL'); w and urllib.request.urlopen(urllib.request.Request(w, data=json.dumps({'content':'@everyone','embeds':[{'title':'❌ Arknights Endfield Auto Check-in Failed','description':'The scheduled check-in workflow has failed. Please check the logs.','color':16711680}]}).encode('utf-8'), headers={'Content-Type':'application/json','User-Agent':'Mozilla/5.0'}))"
